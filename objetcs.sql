@@ -1,5 +1,5 @@
 USE bookverse;
- 
+ ***
 /* create a procedure to import data into the database */
 DROP PROCEDURE IF EXISTS p_add_data;
 DELIMITER //
@@ -46,7 +46,6 @@ DELIMITER ;
 CALL p_add_subscriptions (12, 3);
 SELECT * FROM Subscriptions;
 
-
 /* CREATE A PROCEDURE TO INSERT RENTALS */
 
 DROP PROCEDURE IF EXISTS p_add_myrentals;
@@ -71,3 +70,59 @@ BEGIN DECLARE v_rental_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 END //
 DELIMITER ;
 CALL p_add_myrentals (12, 1115);
+
+/*  CREATE A PROCEDURE TO INSERT PAYMENTS */
+
+DROP PROCEDURE IF EXISTS p_add_payments;
+DELIMITER //
+CREATE PROCEDURE p_add_payments (
+    IN i_user_id INT,
+    IN i_subscription_id INT,
+    IN i_rental_id INT,
+    IN i_order_id INT,
+    IN i_payment_method VARCHAR(20)
+
+)
+BEGIN
+    DECLARE v_payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+    DECLARE v_amount DECIMAL(10, 2);
+
+    IF i_subscription_id IS NOT NULL THEN
+        SELECT mem.price INTO v_amount
+        FROM Subscriptions sub 
+        JOIN Membership_plan mem
+        ON sub.plan_ID = mem.plan_ID
+        WHERE sub.user_ID=i_user_id
+        AND sub.subscription_ID =i_subscription_id;
+
+    ELSEIF i_rental_id IS NOT NULL THEN
+        SELECT b.rental_price INTO v_amount
+        FROM Books b 
+        JOIN My_Rentals mr 
+        ON b.book_ID = mr.book_ID
+        WHERE mr.user_ID =i_user_id
+        AND mr.rental_ID = i_rental_id;
+
+    ELSEIF i_order_id IS NOT NULL THEN
+        SELECT total_amount INTO v_amount
+        FROM Orders 
+        WHERE user_ID =i_user_id
+        AND order_ID =i_order_id;
+    
+    ELSE
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Invalid payment type';
+    
+    END IF;
+
+    INSERT INTO Payments (user_ID, subscription_ID, rental_ID, order_ID, amount, payment_date, payment_method, status)
+    VALUES ( i_user_id, i_subscription_id, i_rental_id, i_order_id, v_amount, v_payment_date, i_payment_method, 'Pending');
+
+END //
+DELIMITER ;
+CALL p_add_payments (9,NULL, 13, NULL, 'Card');
+SELECT * FROM Payments;
+
+-----------------------------------------------------------------------------
+
+DELIMITER
