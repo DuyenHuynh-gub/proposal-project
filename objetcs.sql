@@ -124,5 +124,44 @@ CALL p_add_payments (9,NULL, 13, NULL, 'Card');
 SELECT * FROM Payments;
 
 -----------------------------------------------------------------------------
+/*  UPDATE RENTALS STATUS*/
 
-DELIMITER
+/* There are two possible approaches to managing rental status.
+1: Using a View
+The rental status is calculated dynamically by comparing
+the end date with the current timestamp. 
+
+2: Using an Event
+A status column is added to the My_Rentals table.
+The event automatically checks for expired rentals
+and updates their status once a day.
+Since the `My_Rentals` table does not yet contain a status column, 
+you must first add this table below if you intend to use it. */
+
+CREATE VIEW v_rental_status AS 
+SELECT *, 
+    CASE WHEN end_date > CURRENT_TIMESTAMP
+        THEN 'Active'
+        ELSE 'Expired'
+    END AS rental_status
+FROM My_Rentals;
+    
+SELECT * FROM v_rental_status;
+
+
+ALTER TABLE My_Rentals 
+ADD COLUMN status ENUM('Active', 'Expired') NOT NULL DEFAULT 'Active';
+
+DELIMITER //
+CREATE EVENT e_update_status 
+ON SCHEDULE EVERY 1 DAY
+DO
+BEGIN
+    UPDATE My_Rentals 
+    SET status='Expired'
+    WHERE end_date <= CURRENT_TIMESTAMP
+    AND status='Active';
+END //
+DELIMITER ;
+
+
