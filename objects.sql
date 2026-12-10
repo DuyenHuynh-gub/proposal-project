@@ -1,9 +1,9 @@
 USE bookverse;
- ***
+
 /* create a procedure to import data into the database */
-DROP PROCEDURE IF EXISTS p_add_data;
+DROP PROCEDURE IF EXISTS p_add_user;
 DELIMITER //
-CREATE PROCEDURE p_add_data(
+CREATE PROCEDURE p_add_user(
     IN i_last_name VARCHAR(50),
     IN i_first_name VARCHAR(50), 
     IN i_address VARCHAR(200),
@@ -16,12 +16,14 @@ BEGIN
 END //
 DELIMITER ;
 
-CALL p_add_data ('Danny', 'Joey', '788 Purple st, NY', 'isitdeanny@yahoo.com', '7687684588');
-CALL p_add_data ('Manny', 'Stepnoe', '1235 Black st, CA', 'manny_stepone@gmai.com', '1121131114');
+CALL p_add_user ('Dahnie', 'Joeish', '990 Purple st, NY', 'isitdahnie@yahoo.com', '7687684534');
+CALL p_add_user ('Kim', 'Stephonie', '1267 Black st, CA', 'kim_stephonie@gmai.com', '1121187614');
+CALL p_add_user ('Lieu', 'King', '1267 Oolong st, MA', 'lieu_kingkong@gmai.com', '1121181765');
 
 SELECT * FROM Users;
 
 /* CREATE A PROCEDURE TO INSERT SUBSCRIPTIONS */
+DROP PROCEDURE IF EXISTS p_add_subscriptions;
 DELIMITER //
 CREATE PROCEDURE p_add_subscriptions (
     IN i_user_id INT,
@@ -38,19 +40,22 @@ BEGIN
             WEEK);
 
     INSERT INTO Subscriptions (user_ID, plan_ID, start_date, end_date, active)
-    VALUES ( i_user_id, i_plan_id, v_start_date, v_end_date, TRUE);
+    VALUES ( i_user_id, i_plan_id, v_start_date, v_end_date, FALSE);
 
 END //
 DELIMITER ;
 
-CALL p_add_subscriptions (12, 3);
+CALL p_add_subscriptions (15, 2);
+CALL p_add_subscriptions (17, 3);
+
 SELECT * FROM Subscriptions;
+
 
 /* CREATE A PROCEDURE TO INSERT RENTALS */
 
 DROP PROCEDURE IF EXISTS p_add_myrentals;
 DELIMITER //
-CREATE PROCEDURE p_add_myrentals (
+CREATE PROCEDURE p_rent_book (
     IN i_user_id INT,
     IN i_book_id INT
 
@@ -69,10 +74,12 @@ BEGIN DECLARE v_rental_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 
 END //
 DELIMITER ;
-CALL p_add_myrentals (12, 1115);
+CALL p_rent_book (12, 1115);
+CALL p_rent_book (8, 1116);
+CALL p_rent_book (9, 1111);
+ SELECT * FROM My_Rentals;
 
-/*  CREATE A PROCEDURE TO INSERT PAYMENTS */
-
+/* CREATE PROCEDURE TO INSERT PAYMENTS */
 DROP PROCEDURE IF EXISTS p_add_payments;
 DELIMITER //
 CREATE PROCEDURE p_add_payments (
@@ -121,9 +128,12 @@ BEGIN
 END //
 DELIMITER ;
 CALL p_add_payments (9,NULL, 13, NULL, 'Card');
+CALL p_add_payments (15, 10, NULL, NULL, 'Card');
+CALL p_add_payments (17, 11, NULL, NULL, 'Card');
+
 SELECT * FROM Payments;
 
------------------------------------------------------------------------------
+--------------------------------------
 /*  UPDATE RENTALS STATUS*/
 
 /* There are two possible approaches to managing rental status.
@@ -136,7 +146,7 @@ A status column is added to the My_Rentals table.
 The event automatically checks for expired rentals
 and updates their status once a day.
 Since the `My_Rentals` table does not yet contain a status column, 
-you must first add this table below if you intend to use it. */
+you must first add this column below if you intend to use it. */
 
 CREATE VIEW v_rental_status AS 
 SELECT *, 
@@ -164,4 +174,83 @@ BEGIN
 END //
 DELIMITER ;
 
+SHOW VARIABLES LIKE 'event_scheduler';
+------------------
+/* CREATE EVENT SO THAT CHECKING PAYMENT STATUS*/
+/* This event will be used to update the transaction status. When a transaction is in progress, 
+the "Pending" status will take approximately 1 minute for the event to update to the "Completed" status. */
 
+DELIMITER //
+CREATE EVENT e_update_payment
+ON SCHEDULE EVERY 1 MINUTE
+DO 
+BEGIN
+    UPDATE Payments
+    SET status='Completed'
+    WHERE payment_date < DATE_SUB (CURRENT_TIMESTAMP, INTERVAL 1 MINUTE)
+    AND status='Pending';
+END //
+DELIMITER ;
+------------------
+
+/* CREATE A FUNCTION SO THAT CHECKING BOOK ACCESS */
+DROP FUNCTION IF EXISTS f_check_access;
+DELIMITER //
+CREATE FUNCTION f_check_access (
+    i_user_id INT,
+    i_book_id INT
+    
+)
+RETURNS BOOLEAN
+NOT DETERMINISTIC READS SQL DATA
+BEGIN 
+    RETURN EXISTS ( 
+        SELECT 1 FROM Subscriptions sub
+        JOIN Book_access ba 
+        ON sub.plan_ID=ba.plan_ID
+        WHERE sub.user_ID=i_user_id
+        AND ba.book_ID =i_book_id
+        AND sub.active=TRUE
+        AND sub.start_date <= CURRENT_TIMESTAMP
+        AND sub.end_date > CURRENT_TIMESTAMP
+
+    );
+END //
+DELIMITER ;
+SELECT f_check_access (7, 1114);
+SELECT f_check_access (12, 1115);
+-----------------
+/*  CREATE TRIGGERS TO ACTIVATE SUBSCRIPTION WHEN THE PAYMENT IS COMPLETED*/
+DROP TRIGGER IF EXISTS trg_activate_subscription;
+DELIMITER //
+
+CREATE TRIGGER trg_activate_subscription
+AFTER UPDATE ON Payments
+FOR EACH ROW
+BEGIN
+    IF OLD.status = 'Pending'
+        AND NEW.status = 'Completed'
+        AND NEW.subscription_ID IS NOT NULL THEN
+        UPDATE Subscriptions
+        SET active=TRUE
+        WHERE subscription_ID=NEW.subscription_ID;
+
+    END IF;
+
+END //
+
+DELIMITER ;
+
+
+SELECT 
+    sub.subscription_ID,
+    sub.user_ID,
+    sub.active,
+    p.amount,
+    p.status
+FROM Subscriptions sub
+JOIN Payments p
+ON sub.subscription_ID = p.subscription_ID
+ORDER BY p.payment_ID DESC;
+
+SELECT * FROM Subscriptions;
