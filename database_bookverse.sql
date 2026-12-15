@@ -1,6 +1,5 @@
 USE bookverse;
 
-
 /* USERS */
 
 INSERT INTO Users (last_name, first_name, address, email, phone)
@@ -97,17 +96,17 @@ VALUES(1, 1115, 65),
 (7, 1113, 37), 
 (8, 1115, 49);
 
-INSERT INTO My_Rentals (user_ID, book_ID, start_date, end_date)
-VALUES (3, 1113, '2026-11-13', '2026-11-27' ),
-(3, 1114, '2026-11-12', '2026-11-19' ),
-(4, 1114, '2026-11-1', '2026-11-8'),
-(4, 1115, '2026-10-30', '2026-11-6'),
-(6, 1113, '2026-11-15', '2026-11-19'),
-(6, 1119, '2026-11-20', '2026-12-4'),
-(7, 1114, '2026-11-10', '2026-11-17'),
-(7, 1119, '2026-11-25', '2026-12-9'),
-(7, 1116, '2026-11-29', '2026-12-6'),
-(8, 1115, '2026-11-10', '2026-11-17');
+INSERT INTO My_Rentals (user_ID, book_ID, start_date, end_date, status)
+VALUES (3, 1113, '2026-11-13', '2026-11-27', 'Expired' ),
+(3, 1114, '2026-11-12', '2026-11-19', 'Expired' ),
+(4, 1114, '2026-11-1', '2026-11-8', 'Expired'),
+(4, 1115, '2026-10-30', '2026-11-6', 'Expired'),
+(6, 1113, '2026-11-15', '2026-11-19', 'Expired'),
+(7, 1114, '2026-12-10', '2026-12-17', 'Active'),
+(7, 1119, '2026-11-25', '2026-12-9', 'Expired'),
+(7, 1116, '2026-12-10', '2026-12-17', 'Active'),
+(8, 1115, '2026-12-10', '2026-12-17', 'Active');
+SELECT * FROM My_Rentals;
 
 INSERT INTO Products (book_ID, name, type, edition, retail, sale, stock_quantity, status)
 VALUES (1112, 'Heaven Official''s Blessing Vol. 1', 'Book', 'Standard', 19.00, 16.99, 25, 'Available'),
@@ -152,24 +151,11 @@ VALUES (1, 1, NULL, NULL, 25.99, '2026-11-10', 'Card', 'Completed'),
 (4, NULL, 3, NULL, 2.99, '2026-11-01', 'Card', 'Completed'),
 (4, NULL, 4, NULL, 2.99, '2026-10-30', 'Card', 'Completed'),
 (6, NULL, 5, NULL, 4.99, '2026-11-15', 'Card', 'Completed'),
-(6, NULL, 6, NULL, 4.99, '2026-11-20', 'Card', 'Completed'),
-(7, NULL, 7, NULL, 2.99, '2026-11-10', 'Card', 'Completed'),
-(7, NULL, 8, NULL, 4.99, '2026-11-25', 'Card', 'Completed'),
-(7, NULL, 9, NULL, 2.99, '2026-11-29', 'Card', 'Completed'),
-(8, NULL, 10, NULL, 2.99, '2026-11-10', 'Card', 'Completed'),
+(7, NULL, 6, NULL, 4.99, '2026-12-20', 'Card', 'Completed'),
+(7, NULL, 7, NULL, 2.99, '2026-11-25', 'Card', 'Completed'),
+(7, NULL, 8, NULL, 4.99, '2026-12-10', 'Card', 'Completed'),
+(8, NULL, 9, NULL, 2.99, '2026-12-10', 'Card', 'Completed'),
 (1, NULL, NULL, 2000, 62.98, '2026-09-10', 'Card', 'Completed'),
 (3, NULL, NULL, 2001, 25.99, '2026-11-03', 'Card', 'Completed'),
 (6, NULL, NULL, 2002, 37.99, '2026-11-30', 'Card', 'Pending');
 
-
-SELECT u.last_name, u.first_name, s.plan_ID 
-FROM Users u 
-JOIN Subscriptions s ON u.user_ID = s.user_ID 
-WHERE s.active = TRUE;
-
-SELECT b.title, ba.plan_ID 
-FROM Books b 
-JOIN Book_access ba ON b.book_ID = ba.book_ID 
-WHERE ba.plan_ID = 2;
-
-SELECT * FROM Payments WHERE user_ID=3;
