@@ -13,14 +13,9 @@ CREATE PROCEDURE p_add_user(
 BEGIN
     INSERT INTO Users (last_name, first_name, address, email, phone)
     VALUES (i_last_name, i_first_name, i_address, i_email, i_phone);
+
 END //
 DELIMITER ;
-
-CALL p_add_user ('Dahnie', 'Joeish', '990 Purple st, NY', 'isitdahnie@yahoo.com', '7687684534');
-CALL p_add_user ('Kim', 'Stephonie', '1267 Black st, CA', 'kim_stephonie@gmai.com', '1121187614');
-CALL p_add_user ('Lieu', 'King', '1267 Oolong st, MA', 'lieu_kingkong@gmai.com', '1121181765');
-
-SELECT * FROM Users;
 
 /* CREATE A PROCEDURE TO INSERT SUBSCRIPTIONS */
 DROP PROCEDURE IF EXISTS p_add_subscriptions;
@@ -45,15 +40,10 @@ BEGIN
 END //
 DELIMITER ;
 
-CALL p_add_subscriptions (15, 2);
-CALL p_add_subscriptions (17, 3);
-
-SELECT * FROM Subscriptions;
-
 
 /* CREATE A PROCEDURE TO INSERT RENTALS */
 
-DROP PROCEDURE IF EXISTS p_add_myrentals;
+DROP PROCEDURE IF EXISTS p_rent_book;
 DELIMITER //
 CREATE PROCEDURE p_rent_book (
     IN i_user_id INT,
@@ -74,10 +64,6 @@ BEGIN DECLARE v_rental_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 
 END //
 DELIMITER ;
-CALL p_rent_book (12, 1115);
-CALL p_rent_book (8, 1116);
-CALL p_rent_book (9, 1111);
- SELECT * FROM My_Rentals;
 
 /* CREATE PROCEDURE TO INSERT PAYMENTS */
 DROP PROCEDURE IF EXISTS p_add_payments;
@@ -127,60 +113,59 @@ BEGIN
 
 END //
 DELIMITER ;
-CALL p_add_payments (9,NULL, 13, NULL, 'Card');
-CALL p_add_payments (15, 10, NULL, NULL, 'Card');
-CALL p_add_payments (17, 11, NULL, NULL, 'Card');
-
-SELECT * FROM Payments;
-
---------------------------------------
-/*  UPDATE RENTALS STATUS*/
-
-/* There are two possible approaches to managing rental status.
-1: Using a View
-The rental status is calculated dynamically by comparing
-the end date with the current timestamp. 
-
-2: Using an Event
-A status column is added to the My_Rentals table.
-The event automatically checks for expired rentals
-and updates their status once a day.
-Since the `My_Rentals` table does not yet contain a status column, 
-you must first add this column below if you intend to use it. */
-
-CREATE VIEW v_rental_status AS 
-SELECT *, 
-    CASE WHEN end_date > CURRENT_TIMESTAMP
-        THEN 'Active'
-        ELSE 'Expired'
-    END AS rental_status
-FROM My_Rentals;
-    
-SELECT * FROM v_rental_status;
 
 
-ALTER TABLE My_Rentals 
-ADD COLUMN status ENUM('Active', 'Expired') NOT NULL DEFAULT 'Active';
+/*  CREATE TRIGGERS TO ACTIVATE SUBSCRIPTION WHEN THE PAYMENT IS COMPLETED*/
+DROP TRIGGER IF EXISTS trg_activate_subscription;
 
 DELIMITER //
-CREATE EVENT e_update_status 
-ON SCHEDULE EVERY 1 DAY
-DO
+
+CREATE TRIGGER trg_activate_subscription
+AFTER UPDATE ON Payments
+FOR EACH ROW
 BEGIN
-    UPDATE My_Rentals 
-    SET status='Expired'
-    WHERE end_date <= CURRENT_TIMESTAMP
-    AND status='Active';
+    IF OLD.status = 'Pending'
+        AND NEW.status = 'Completed'
+        AND NEW.subscription_ID IS NOT NULL THEN
+        UPDATE Subscriptions
+        SET active=TRUE
+        WHERE subscription_ID=NEW.subscription_ID
+        AND end_date > CURRENT_TIMESTAMP;
+
+    END IF;
+
+END //
+
+DELIMITER ;
+
+/* CREATE A TRIGGER TO EXECUTE */
+DROP TRIGGER IF EXISTS trg_update_rental;
+
+DELIMITER //
+
+CREATE TRIGGER trg_update_rental
+AFTER UPDATE ON Payments
+FOR EACH ROW
+BEGIN
+    IF OLD.status = 'Pending'
+        AND NEW.status = 'Completed'
+        AND NEW.rental_ID IS NOT NULL THEN
+        UPDATE My_Rentals
+        SET status='Active'
+        WHERE rental_ID=NEW.rental_ID;
+
+    END IF;
+
 END //
 DELIMITER ;
 
-SHOW VARIABLES LIKE 'event_scheduler';
-------------------
 /* CREATE EVENT SO THAT CHECKING PAYMENT STATUS*/
 /* This event will be used to update the transaction status. When a transaction is in progress, 
 the "Pending" status will take approximately 1 minute for the event to update to the "Completed" status. */
+DROP EVENT IF EXISTS e_update_payment;
 
 DELIMITER //
+
 CREATE EVENT e_update_payment
 ON SCHEDULE EVERY 1 MINUTE
 DO 
@@ -191,9 +176,33 @@ BEGIN
     AND status='Pending';
 END //
 DELIMITER ;
-------------------
+
+
+/*  UPDATE RENTALS STATUS*/
+/* The event automatically checks for expired rentals
+and updates their status once a day. */
+DROP EVENT IF EXISTS e_update_status;
+DELIMITER //
+CREATE EVENT e_update_status 
+ON SCHEDULE EVERY 1 DAY
+DO
+BEGIN
+    UPDATE My_Rentals 
+    SET status='Expired'
+    WHERE end_date <= CURRENT_TIMESTAMP
+    AND status='Active';
+
+    UPDATE Subscriptions
+    SET active = FALSE
+    WHERE end_date <= CURRENT_TIMESTAMP
+    AND active = TRUE;
+
+END //
+DELIMITER ;
 
 /* CREATE A FUNCTION SO THAT CHECKING BOOK ACCESS */
+/* This function will return a value of 0 or 1 (where 0 means FALSE—the user does not have permission to read this book
+and 1 means TRUE—the user has permission to read this book).*/
 DROP FUNCTION IF EXISTS f_check_access;
 DELIMITER //
 CREATE FUNCTION f_check_access (
@@ -213,44 +222,85 @@ BEGIN
         AND sub.active=TRUE
         AND sub.start_date <= CURRENT_TIMESTAMP
         AND sub.end_date > CURRENT_TIMESTAMP
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM My_Rentals mr
+        WHERE mr.user_ID = i_user_id
+        AND mr.book_ID = i_book_id
+        AND mr.status = 'Active'
+        AND mr.start_date <= CURRENT_TIMESTAMP
+        AND mr.end_date > CURRENT_TIMESTAMP
 
     );
 END //
 DELIMITER ;
-SELECT f_check_access (7, 1114);
-SELECT f_check_access (12, 1115);
------------------
-/*  CREATE TRIGGERS TO ACTIVATE SUBSCRIPTION WHEN THE PAYMENT IS COMPLETED*/
-DROP TRIGGER IF EXISTS trg_activate_subscription;
-DELIMITER //
 
-CREATE TRIGGER trg_activate_subscription
-AFTER UPDATE ON Payments
-FOR EACH ROW
-BEGIN
-    IF OLD.status = 'Pending'
-        AND NEW.status = 'Completed'
-        AND NEW.subscription_ID IS NOT NULL THEN
-        UPDATE Subscriptions
-        SET active=TRUE
-        WHERE subscription_ID=NEW.subscription_ID;
+/*Display the list of books that the customer has rented. */
+CREATE OR REPLACE VIEW v_rental_details AS
+SELECT mr.rental_ID, u.user_ID, u.first_name, u.last_name,
+    b.title,
+    mr.start_date,
+    mr.end_date,
+    mr.status
+FROM My_Rentals mr
+JOIN Users u
+ON mr.user_ID = u.user_ID
+JOIN Books b
+ON mr.book_ID = b.book_ID;
 
-    END IF;
+-------------/*EXECUTE THE COMMAND*/------
+/* ADD NEW USER INTO `USERS' TABLE*/
+CALL p_add_user ('Dahnie', 'Joeish', '990 Purple st, NY', 'isitdahnie@yahoo.com', '7687684534');
+CALL p_add_user ('Kim', 'Stephonie', '1267 Black st, CA', 'kim_stephonie@gmai.com', '1121187614');
+CALL p_add_user ('Lieu', 'King', '1267 Oolong st, MA', 'lieu_kingkong@gmai.com', '1121181765');
+CALL p_add_user ('Elsa', 'Queen', '99 Snow Mountain, NY', 'elsaqueen@yahoo.com', '1129907789');
 
-END //
+SELECT * FROM Users;
 
-DELIMITER ;
+/* ADD NEW DATA INTO 'SUBCRIPTIONS' TABLE*/
+/*At this stage, if the user has not yet made a payment, 
+the `active` column will remain 0. */
+CALL p_add_subscriptions (11, 2);
+CALL p_add_subscriptions (12, 3);
+CALL p_add_subscriptions (14, 1);
 
 
-SELECT 
-    sub.subscription_ID,
-    sub.user_ID,
-    sub.active,
-    p.amount,
-    p.status
-FROM Subscriptions sub
-JOIN Payments p
-ON sub.subscription_ID = p.subscription_ID
-ORDER BY p.payment_ID DESC;
+/* Customers may borrow books that are not included in their registered plan, 
+and non-registered customers are also welcome to rent books.*/
+CALL p_rent_book (8, 1116);
+CALL p_rent_book (9, 1111);
+CALL p_rent_book (14, 1120);
 
+
+ /* Enter the necessary information so that the procedure can find the corresponding price. */
+CALL p_add_payments (11, 9, NULL, NULL, 'Card');
+CALL p_add_payments (12, 10, NULL, NULL, 'Card');
+CALL p_add_payments (8, NULL, 10, NULL, 'Card');
+CALL p_add_payments (14, 13, NULL, NULL, 'Card');
+CALL p_add_payments (14, NULL, 12, NULL, 'Card');
+
+/* WAIT FOR THE SIMULATED PAYMENT PROCESSING, THEN CHECK */
 SELECT * FROM Subscriptions;
+SELECT * FROM My_Rentals;
+
+/*CHECKING BOOK ACCESS*/
+SELECT f_check_access (7, 1114);
+SELECT f_check_access (8, 1116);
+SELECT f_check_access (9, 1111);
+SELECT f_check_access (14, 1120);
+
+/*Display the list of books that the customer has rented.*/
+SELECT * FROM v_rental_details;
+
+/* INITIAL DATA SYNCHRONIZATION */
+
+UPDATE Subscriptions
+SET active = FALSE
+WHERE end_date <= CURRENT_TIMESTAMP
+AND active = TRUE;
+
+UPDATE My_Rentals
+SET status = 'Expired'
+WHERE end_date <= CURRENT_TIMESTAMP
+AND status = 'Active';
