@@ -138,20 +138,9 @@ SHOW VARIABLES LIKE 'event_scheduler';
 SHOW EVENTS;
 ```
 
-Example verification queries:
-
-```sql
-SELECT * FROM Users;
-SELECT * FROM Subscriptions;
-SELECT * FROM My_Rentals;
-SELECT * FROM Payments;
-SELECT f_check_access(8, 1116);
-```
-
 When testing simulated payments, allow approximately one to two minutes for the scheduled event to process new payments before checking activation and book access again. Existing sample records may require initial status synchronization because triggers do not retroactively process earlier payment updates.
 
 ## 9. Conclusion
 
 BookVerse demonstrates how a relational database can support both digital reading and online book sales. By combining database relationships with stored procedures, functions, triggers, views, and scheduled events, the project reduces manual operations and provides a structured approach to managing payments, subscriptions, rentals, and book access.
 
-The project also demonstrates the importance of data integrity, consistent business rules, and testing database operations using sample data.
