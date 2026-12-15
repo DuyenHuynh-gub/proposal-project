@@ -8,7 +8,7 @@ VALUES ('Smith', 'Emma', ' 76 Boston Ave, MA', 'emma@example.com', '6175550101')
 ('Nguyen', 'Linh', ' 100 Malden Center, MA', 'linh@example.com', '6175550103'),
 ('Thompson', 'Tom', ' 23 Quincy St, MA', 'sophia@example.com', '6175550104'),
 ('Brown', 'Oliver', ' 12 Beah Somerville, MA', 'oliver@example.com', '6175550105'),
-('Duyen', 'Huynh', '123 Orange St, CA', 'duyenhuynh@haha.com', '6171112233'), 
+('Duyen', 'Huynh', '123 Orange St, CA', 'duyenhuynh@haha.com', '6171112233'),
 ('Forest', 'Bear', '778 White Mountain, CA', 'mrbear112233@forest.com', '1191181176'),
 ('Miller', 'Ava', '45 Green St,MA', 'ava@example.com', '6175550106'),
 ('Davis', 'Noah', '88 Blue St, NY', 'noahhandsome@gamil.com', '2134335443'),
