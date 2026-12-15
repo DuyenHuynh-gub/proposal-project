@@ -1,5 +1,6 @@
+DROP DATABASE IF EXISTS bookverse;
 CREATE DATABASE bookverse;
-USE bookverse;
+USE bookverse_test;
 
 /* USERS & SUBSCRIPTIONS */
 CREATE TABLE Users (
@@ -37,21 +38,6 @@ CREATE TABLE Subscriptions (
 );
 
 /* BOOKS*/
-
-CREATE TABLE Books (
-    book_ID INT NOT NULL AUTO_INCREMENT,
-    title VARCHAR(100) NOT NULL,
-    category VARCHAR(50),
-    genre VARCHAR(100),
-    status ENUM('On-Going', 'Complete') NOT NULL,
-    volume_number INT DEFAULT NULL,
-    rental_price DECIMAL(10,2) NOT NULL CHECK (rental_price >=0),
-    rental_duration_days INT NOT NULL CHECK (rental_duration_days >0),
-    file_format VARCHAR(10) NOT NULL,
-    file_url VARCHAR(2048) NOT NULL,
-    PRIMARY KEY (book_ID)
-) AUTO_INCREMENT = 1111;
-
 CREATE TABLE Authors (
     author_ID VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
@@ -60,15 +46,22 @@ CREATE TABLE Authors (
 
 );
 
-CREATE TABLE Book_author (
-    ID INT NOT NULL AUTO_INCREMENT,
-    book_ID INT NOT NULL,
-    author_ID VARCHAR(50) NOT NULL,
-    PRIMARY KEY (ID),
-    UNIQUE (book_ID, author_ID),
-    CONSTRAINT fk_ba_book FOREIGN KEY (book_ID) REFERENCES Books(book_ID),
-    CONSTRAINT fk_ba_author FOREIGN KEY (author_ID) REFERENCES Authors(author_ID)
-);
+CREATE TABLE Books (
+    book_ID INT NOT NULL AUTO_INCREMENT,
+    title VARCHAR(100) NOT NULL,
+    author_ID VARCHAR(100) NOT NULL,
+    category VARCHAR(50),
+    genre VARCHAR(100),
+    status ENUM('On-Going', 'Complete') NOT NULL,
+    rental_price DECIMAL(10,2) NOT NULL CHECK (rental_price >=0),
+    rental_duration_days INT NOT NULL CHECK (rental_duration_days >0),
+    file_format VARCHAR(10) NOT NULL,
+    file_url VARCHAR(2048) NOT NULL,
+    PRIMARY KEY (book_ID),
+    CONSTRAINT fk_book_author FOREIGN KEY (author_ID) REFERENCES Authors(author_ID)
+) AUTO_INCREMENT = 1111;
+
+
 
 CREATE TABLE Book_access (
     book_ID INT NOT NULL,
@@ -84,19 +77,20 @@ CREATE TABLE My_library (
     list_ID INT NOT NULL AUTO_INCREMENT,
     user_ID INT NOT NULL,
     book_ID INT NOT NULL,
-    progress VARCHAR(50),
+    progress INT NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
     PRIMARY KEY (list_ID),
     UNIQUE(user_ID, book_ID),
     CONSTRAINT fk_library_user FOREIGN KEY (user_ID) REFERENCES Users(user_ID),
     CONSTRAINT fk_library_book FOREIGN KEY (book_ID) REFERENCES Books(book_ID)
 );
 
-CREATE TABLE Rentals (
+CREATE TABLE My_Rentals (
     rental_ID INT NOT NULL AUTO_INCREMENT,
     user_ID INT NOT NULL,
     book_ID INT NOT NULL,
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
+    status ENUM('Active', 'Expired') NOT NULL DEFAULT 'Expired',
     PRIMARY KEY(rental_ID),
     CHECK (end_date > start_date),
     CONSTRAINT fk_rental_user FOREIGN KEY (user_ID) REFERENCES Users(user_ID),
@@ -123,7 +117,7 @@ CREATE TABLE Orders (
     user_ID INT NOT NULL,
     order_date DATE NOT NULL,
     total_amount DECIMAL(10, 2) NOT NULL CHECK (total_amount >=0),
-    status ENUM('Pending', 'Processing', 'Delivered','Canceled') NOT NULL DEFAULT 'Pending',
+    status ENUM('Pending', 'Processing', 'Delivered','Canceled', 'Completed') NOT NULL DEFAULT 'Pending',
     PRIMARY KEY (order_ID),
     CONSTRAINT fk_order_user FOREIGN KEY (user_ID) REFERENCES Users(user_ID)
 ) AUTO_INCREMENT=2000;
@@ -152,7 +146,7 @@ CREATE TABLE Payments (
     status ENUM('Pending', 'Completed', 'Canceled') NOT NULL,
     PRIMARY KEY (payment_ID),
     CONSTRAINT fk_pay_user FOREIGN KEY (user_ID) REFERENCES Users(user_ID),
-    CONSTRAINT fk_pay_rental FOREIGN KEY (rental_ID) REFERENCES Rentals(rental_ID),
+    CONSTRAINT fk_pay_rental FOREIGN KEY (rental_ID) REFERENCES My_Rentals(rental_ID),
     CONSTRAINT fk_pay_sub FOREIGN KEY (subscription_ID) REFERENCES Subscriptions(subscription_ID),
     CONSTRAINT fk_pay_order FOREIGN KEY (order_ID) REFERENCES Orders(order_ID),
     CONSTRAINT chk_payment_type CHECK (
