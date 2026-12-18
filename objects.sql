@@ -101,8 +101,9 @@ BEGIN
         FROM Orders 
         WHERE user_ID =i_user_id
         AND order_ID =i_order_id;
+    END IF;
     
-    ELSE
+    IF v_amount IS NULL THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Invalid payment type';
     
@@ -178,13 +179,14 @@ END //
 DELIMITER ;
 
 
-/*  UPDATE RENTALS STATUS*/
-/* The event automatically checks for expired rentals
-and updates their status once a day. */
+/*  UPDATE RENTALS STATUS AND SUBSCRIPTION WHEN THEIR SUBSCRIPTION EXPIRES*/
+/* This event automatically checks for expired rentals
+and subscriptions every minute and updates their status
+accordingly. */
 DROP EVENT IF EXISTS e_update_status;
 DELIMITER //
 CREATE EVENT e_update_status 
-ON SCHEDULE EVERY 1 DAY
+ON SCHEDULE EVERY 1 MINUTE
 DO
 BEGIN
     UPDATE My_Rentals 
@@ -249,7 +251,7 @@ ON mr.user_ID = u.user_ID
 JOIN Books b
 ON mr.book_ID = b.book_ID;
 
--------------/*EXECUTE THE COMMAND*/------
+/*-------------EXECUTE THE COMMAND------*/
 /* ADD NEW USER INTO `USERS' TABLE*/
 CALL p_add_user ('Dahnie', 'Joeish', '990 Purple st, NY', 'isitdahnie@yahoo.com', '7687684534');
 CALL p_add_user ('Kim', 'Stephonie', '1267 Black st, CA', 'kim_stephonie@gmai.com', '1121187614');
@@ -277,7 +279,7 @@ CALL p_rent_book (14, 1120);
 CALL p_add_payments (11, 9, NULL, NULL, 'Card');
 CALL p_add_payments (12, 10, NULL, NULL, 'Card');
 CALL p_add_payments (8, NULL, 10, NULL, 'Card');
-CALL p_add_payments (14, 13, NULL, NULL, 'Card');
+CALL p_add_payments (14, 11, NULL, NULL, 'Card');
 CALL p_add_payments (14, NULL, 12, NULL, 'Card');
 
 /* WAIT FOR THE SIMULATED PAYMENT PROCESSING, THEN CHECK */
@@ -304,3 +306,14 @@ UPDATE My_Rentals
 SET status = 'Expired'
 WHERE end_date <= CURRENT_TIMESTAMP
 AND status = 'Active';
+
+CALL p_add_user ('Mina', 'King', '100 Snow Mountain, NY', 'minaking@yahoo.com', '1349907789');
+CALL p_add_subscriptions (16, 2);
+CALL p_add_payments (16, 13, NULL, NULL, 'Card');
+
+
+SELECT * FROM Subscriptions;
+SELECT * FROM My_Rentals;
+SELECT * FROM Users;
+SELECT * FROM Payments;
+
