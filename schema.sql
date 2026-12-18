@@ -1,6 +1,6 @@
 DROP DATABASE IF EXISTS bookverse;
 CREATE DATABASE bookverse;
-USE bookverse_test;
+USE bookverse;
 
 /* USERS & SUBSCRIPTIONS */
 CREATE TABLE Users (
